@@ -74,7 +74,9 @@ begin
             end if;
         end loop;
 
-        wait until state_o = "10";
+        if state_o /= "10" then
+            wait until state_o = "10";
+        end if;
         wait for 2 us;
         press_space;
         wait for 2 us;
