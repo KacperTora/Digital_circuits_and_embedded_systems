@@ -35,6 +35,9 @@ architecture Behavioral of Dino_Game is
 
     signal ignore_next : STD_LOGIC := '0';
     signal space       : STD_LOGIC;
+    signal space_rel   : STD_LOGIC;
+    signal space_held  : STD_LOGIC := '0';
+    signal press       : STD_LOGIC;
 
     signal period   : integer range 0 to PERIOD_START := PERIOD_START;
     signal tick_cnt : integer range 0 to PERIOD_START := 0;
@@ -71,6 +74,11 @@ begin
     space <= '1' when key_rdy = '1' and ignore_next = '0' and key_code = SPACE_CODE
              else '0';
 
+    space_rel <= '1' when key_rdy = '1' and ignore_next = '1' and key_code = SPACE_CODE
+                 else '0';
+
+    press <= space and not space_held;
+
     process (clk)
     begin
         if rising_edge(clk) then
@@ -80,6 +88,12 @@ begin
                 elsif key_code /= EXT_CODE then
                     ignore_next <= '0';
                 end if;
+            end if;
+
+            if space = '1' then
+                space_held <= '1';
+            elsif space_rel = '1' then
+                space_held <= '0';
             end if;
         end if;
     end process;
@@ -116,7 +130,7 @@ begin
                     if state = S_OVER and tick = '1' and wait_cnt < OVER_WAIT then
                         wait_cnt <= wait_cnt + 1;
                     end if;
-                    if space = '1' and (state = S_START or wait_cnt = OVER_WAIT) then
+                    if press = '1' and (state = S_START or wait_cnt = OVER_WAIT) then
                         state  <= S_GAME;
                         obst   <= (others => '0');
                         jmp    <= 0;
@@ -133,7 +147,7 @@ begin
                             best <= score;
                         end if;
                     else
-                        if space = '1' and jmp = 0 then
+                        if press = '1' and jmp = 0 then
                             jmp <= JUMP_LEN;
                         elsif tick = '1' and jmp > 0 then
                             jmp <= jmp - 1;
@@ -148,8 +162,10 @@ begin
                             end if;
                             if obst(PLAYER_COL) = '1' then
                                 score <= bcd_inc(score);
-                                if period > PERIOD_MIN then
+                                if period - PERIOD_STEP > PERIOD_MIN then
                                     period <= period - PERIOD_STEP;
+                                else
+                                    period <= PERIOD_MIN;
                                 end if;
                             end if;
                         end if;
